@@ -17,6 +17,7 @@ const palette = {
   gold: "\u001b[38;2;238;196;132m",
   reset: "\u001b[0m",
 };
+const chromeTint = "\u001b[1;38;2;194;165;255m";
 
 function color(value: string, tint: string): string {
   const enabled =
@@ -24,6 +25,12 @@ function color(value: string, tint: string): string {
     process.env["NO_COLOR"] === undefined &&
     process.env["FORCE_COLOR"] !== "0";
   return enabled ? `${tint}${value}${palette.reset}` : value;
+}
+
+// The interface chrome stays visibly purple even when NO_COLOR is set for body text.
+function chrome(value: string): string {
+  const enabled = process.stdout.isTTY && process.env["FORCE_COLOR"] !== "0";
+  return enabled ? `${chromeTint}${value}${palette.reset}` : value;
 }
 
 function escapeColor(hex: string, background: boolean): string {
@@ -98,7 +105,7 @@ function fit(value: string, width: number): string {
 }
 
 function frameRow(value: string, width: number): string {
-  return `│ ${fit(value, width - 4)} │`;
+  return `${chrome("│")} ${fit(value, width - 4)} ${chrome("│")}`;
 }
 
 function centeredFrameRow(value: string, width: number): string {
@@ -113,9 +120,9 @@ function centeredValue(value: string, width: number): string {
 
 function panel(lines: readonly string[], width: number): string[] {
   return [
-    `╭${"─".repeat(width - 2)}╮`,
+    chrome(`╭${"─".repeat(width - 2)}╮`),
     ...lines.map((line) => frameRow(line, width)),
-    `╰${"─".repeat(width - 2)}╯`,
+    chrome(`╰${"─".repeat(width - 2)}╯`),
   ];
 }
 
@@ -138,9 +145,9 @@ function renderCompactWelcome(projectPath: string, frameWidth: number): string {
   const innerWidth = frameWidth - 4;
   const birdArt = getBirdArt(Math.min(innerWidth, WELCOME_BIRD_WIDTH));
   const birdWidth = Math.max(...birdArt.map(visualLength));
-  const separator = `├${"─".repeat(frameWidth - 2)}┤`;
+  const separator = chrome(`├${"─".repeat(frameWidth - 2)}┤`);
   return [
-    `╭${"─".repeat(frameWidth - 2)}╮`,
+    chrome(`╭${"─".repeat(frameWidth - 2)}╮`),
     frameRow("", frameWidth),
     centeredFrameRow(color("✦", palette.gold), frameWidth),
     ...birdArt.map((row) =>
@@ -158,7 +165,7 @@ function renderCompactWelcome(projectPath: string, frameWidth: number): string {
     frameRow(`ACCOUNT  ${color("Not connected", palette.soft)}`, frameWidth),
     frameRow(`MODE     ${color("Prototype · local only", palette.green)}`, frameWidth),
     frameRow("", frameWidth),
-    `╰${"─".repeat(frameWidth - 2)}╯`,
+    chrome(`╰${"─".repeat(frameWidth - 2)}╯`),
   ].join("\n");
 }
 
@@ -203,12 +210,14 @@ export function renderWelcome(projectPath: string, width = 68): string {
   const top = sideBySide(panel(paddedLeft, leftWidth), panel(paddedRight, rightWidth));
   const conversationWidth = frameWidth;
   const conversation = [
-    `╭${"─".repeat(conversationWidth - 2)}╮`,
+    chrome(`╭${"─".repeat(conversationWidth - 2)}╮`),
     frameRow(color(">  你好", palette.ink), conversationWidth),
-    `├${"─".repeat(conversationWidth - 2)}┤`,
+    chrome(`├${"─".repeat(conversationWidth - 2)}┤`),
+    frameRow("", conversationWidth),
     frameRow(`${" ".repeat(2)}${color("▰", palette.accent)}  Hello! I'm OpenCorax, your AI coding assistant.`, conversationWidth),
     frameRow(`${" ".repeat(8)}How can I help you today?`, conversationWidth),
-    `╰${"─".repeat(conversationWidth - 2)}╯`,
+    frameRow("", conversationWidth),
+    chrome(`╰${"─".repeat(conversationWidth - 2)}╯`),
   ];
   return [...top, "", ...conversation].join("\n");
 }
@@ -219,8 +228,8 @@ export function renderPrompt(width = 68): string {
   const remaining = Math.max(1, frameWidth - 12);
   return [
     "",
-    `╭─ ${caption} ${"─".repeat(remaining)}╮`,
-    color("╰─❯ ", palette.accent),
+    `${chrome("╭─")} ${caption} ${chrome(`${"─".repeat(remaining)}╮`)}`,
+    `${chrome("╰─")}${color("❯ ", palette.accent)}`,
   ].join("\n");
 }
 
