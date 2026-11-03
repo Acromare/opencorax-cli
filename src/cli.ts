@@ -7,6 +7,7 @@ import process from "node:process";
 import { RAVEN_HEIGHT, RAVEN_PALETTE, RAVEN_ROWS, RAVEN_WIDTH } from "./raven-pixels.js";
 
 export const VERSION = "0.1.0";
+const WELCOME_BIRD_WIDTH = 42;
 
 const palette = {
   accent: "\u001b[38;2;194;165;255m",
@@ -108,7 +109,7 @@ function centeredFrameRow(value: string, width: number): string {
 export function renderWelcome(projectPath: string, width = 68): string {
   const frameWidth = Math.max(40, Math.min(72, Math.floor(width)));
   const innerWidth = frameWidth - 4;
-  const birdArt = getBirdArt(innerWidth);
+  const birdArt = getBirdArt(Math.min(innerWidth, WELCOME_BIRD_WIDTH));
   const birdWidth = Math.max(...birdArt.map(visualLength));
   const separator = `├${"─".repeat(frameWidth - 2)}┤`;
   const lines = [

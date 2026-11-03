@@ -21,6 +21,7 @@ test("welcome panel includes honest integration states", () => {
   assert.match(output, /Not connected/);
   assert.match(output, /Prototype/);
   assert.equal(output.split("\n")[0]?.length, 68);
+  assert.equal(output.split("\n").length, 28);
 });
 
 test("the message prompt keeps a visible border and input marker", () => {
