@@ -40,11 +40,16 @@ function highlightedMessage(value: string, width: number): string {
   return enabled ? `${messageBackground}${content}${palette.reset}` : content;
 }
 
+export function renderUserMessageLine(message: string, width = 68): string {
+  const frameWidth = Math.max(40, Math.min(140, Math.floor(width)));
+  return highlightedMessage(message, frameWidth);
+}
+
 export function renderUserMessage(message: string, width = 68): string {
   const frameWidth = Math.max(40, Math.min(140, Math.floor(width)));
   return [
     chrome("─".repeat(frameWidth)),
-    highlightedMessage(message, frameWidth),
+    renderUserMessageLine(message, frameWidth),
     chrome("─".repeat(frameWidth)),
   ].join("\n");
 }
@@ -348,7 +353,9 @@ export async function startCli(): Promise<void> {
         prompt.close();
         return;
       default:
-        process.stdout.write(`\n${renderUserMessage(message, width)}\n`);
+        // Readline already echoed the submitted line; replace that line in place
+        // so the user message gets a background without appearing twice.
+        process.stdout.write(`\u001b[1A\r${renderUserMessageLine(message, width)}\u001b[K\r\n`);
         process.stdout.write(`  ${color("Model connection is not implemented yet.", palette.gold)}\n`);
         process.stdout.write(
           `  ${color("No files were read or changed; no commands were run.", palette.soft)}\n\n`,
