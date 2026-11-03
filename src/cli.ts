@@ -106,13 +106,40 @@ function centeredFrameRow(value: string, width: number): string {
   return frameRow(" ".repeat(padding) + value, width);
 }
 
-export function renderWelcome(projectPath: string, width = 68): string {
-  const frameWidth = Math.max(40, Math.min(72, Math.floor(width)));
+function centeredValue(value: string, width: number): string {
+  const padding = Math.max(0, Math.floor((width - 4 - visualLength(value)) / 2));
+  return " ".repeat(padding) + value;
+}
+
+function panel(lines: readonly string[], width: number): string[] {
+  return [
+    `╭${"─".repeat(width - 2)}╮`,
+    ...lines.map((line) => frameRow(line, width)),
+    `╰${"─".repeat(width - 2)}╯`,
+  ];
+}
+
+function sideBySide(left: readonly string[], right: readonly string[], gap = 1): string[] {
+  const height = Math.max(left.length, right.length);
+  const leftWidth = visualLength(left[0] ?? "");
+  const rightWidth = visualLength(right[0] ?? "");
+  const blankLeft = " ".repeat(leftWidth);
+  const blankRight = " ".repeat(rightWidth);
+  const output: string[] = [];
+  for (let index = 0; index < height; index++) {
+    output.push(
+      `${left[index] ?? blankLeft}${" ".repeat(gap)}${right[index] ?? blankRight}`,
+    );
+  }
+  return output;
+}
+
+function renderCompactWelcome(projectPath: string, frameWidth: number): string {
   const innerWidth = frameWidth - 4;
   const birdArt = getBirdArt(Math.min(innerWidth, WELCOME_BIRD_WIDTH));
   const birdWidth = Math.max(...birdArt.map(visualLength));
   const separator = `├${"─".repeat(frameWidth - 2)}┤`;
-  const lines = [
+  return [
     `╭${"─".repeat(frameWidth - 2)}╮`,
     frameRow("", frameWidth),
     centeredFrameRow(color("✦", palette.gold), frameWidth),
@@ -126,30 +153,68 @@ export function renderWelcome(projectPath: string, width = 68): string {
     centeredFrameRow(color("O P E N C O R A X", palette.ink), frameWidth),
     centeredFrameRow(color("A coding assistant for your terminal", palette.soft), frameWidth),
     separator,
-    frameRow(
-      `PROJECT  ${path.basename(projectPath) || projectPath}`,
-      frameWidth,
-    ),
-    frameRow(
-      `MODEL    ${color("Not connected", palette.gold)}`,
-      frameWidth,
-    ),
-    frameRow(
-      `ACCOUNT  ${color("Not connected", palette.soft)}`,
-      frameWidth,
-    ),
-    frameRow(
-      `MODE     ${color("Prototype · local only", palette.green)}`,
-      frameWidth,
-    ),
+    frameRow(`PROJECT  ${path.basename(projectPath) || projectPath}`, frameWidth),
+    frameRow(`MODEL    ${color("Not connected", palette.gold)}`, frameWidth),
+    frameRow(`ACCOUNT  ${color("Not connected", palette.soft)}`, frameWidth),
+    frameRow(`MODE     ${color("Prototype · local only", palette.green)}`, frameWidth),
     frameRow("", frameWidth),
     `╰${"─".repeat(frameWidth - 2)}╯`,
+  ].join("\n");
+}
+
+export function renderWelcome(projectPath: string, width = 68): string {
+  const frameWidth = Math.max(40, Math.min(140, Math.floor(width)));
+  if (frameWidth < 86) return renderCompactWelcome(projectPath, frameWidth);
+
+  const leftWidth = Math.max(30, Math.floor((frameWidth - 3) * 0.28));
+  const rightWidth = frameWidth - leftWidth - 1;
+  const birdArt = getBirdArt(Math.min(24, leftWidth - 4));
+  const birdWidth = Math.max(...birdArt.map(visualLength));
+  const leftContent = [
+    centeredValue(color(`OpenCorax v${VERSION}`, palette.accent), leftWidth),
+    "",
+    ...birdArt.map((row) =>
+      " ".repeat(Math.floor(Math.max(0, leftWidth - 4 - birdWidth) / 2)) + row,
+    ),
+    "",
+    centeredValue(color("OpenCorax", palette.ink), leftWidth),
+    centeredValue(color("Your AI Coding Terminal", palette.soft), leftWidth),
+    "",
+    color("⚡  Prototype · local only", palette.gold),
+    `▣  ${path.basename(projectPath) || projectPath}`,
+    color("●  Ready to help", palette.green),
   ];
-  return lines.join("\n");
+  const rightContent = [
+    color(">  Tips for getting started", palette.accent),
+    "Run /init to create an OPENCorax.md file with instructions for OpenCorax.",
+    `Project directory: ${projectPath}`,
+    "Keep related projects organized for the best experience.",
+    "",
+    "─".repeat(Math.max(1, rightWidth - 4)),
+    "",
+    color(">  What's new", palette.accent),
+    `${color("●", palette.accent)}  Reference-inspired terminal dashboard`,
+    `${color("●", palette.accent)}  Compact pixel raven with purple shading`,
+    `${color("●", palette.accent)}  Slash commands remain available locally`,
+  ];
+  const contentHeight = Math.max(leftContent.length, rightContent.length);
+  const paddedLeft = [...leftContent, ...Array(Math.max(0, contentHeight - leftContent.length)).fill("")];
+  const paddedRight = [...rightContent, ...Array(Math.max(0, contentHeight - rightContent.length)).fill("")];
+  const top = sideBySide(panel(paddedLeft, leftWidth), panel(paddedRight, rightWidth));
+  const conversationWidth = frameWidth;
+  const conversation = [
+    `╭${"─".repeat(conversationWidth - 2)}╮`,
+    frameRow(color(">  你好", palette.ink), conversationWidth),
+    `├${"─".repeat(conversationWidth - 2)}┤`,
+    frameRow(`${" ".repeat(2)}${color("▰", palette.accent)}  Hello! I'm OpenCorax, your AI coding assistant.`, conversationWidth),
+    frameRow(`${" ".repeat(8)}How can I help you today?`, conversationWidth),
+    `╰${"─".repeat(conversationWidth - 2)}╯`,
+  ];
+  return [...top, "", ...conversation].join("\n");
 }
 
 export function renderPrompt(width = 68): string {
-  const frameWidth = Math.max(40, Math.min(72, Math.floor(width)));
+  const frameWidth = Math.max(40, Math.min(140, Math.floor(width)));
   const caption = color("MESSAGE", palette.soft);
   const remaining = Math.max(1, frameWidth - 12);
   return [
@@ -186,6 +251,16 @@ export function renderStatus(projectPath: string): string {
   ].join("\n");
 }
 
+function renderFooter(): string {
+  return [
+    color("  ▣ manual mode", palette.accent),
+    color("   │   ? for shortcuts", palette.soft),
+    color("   │   /exit to quit", palette.soft),
+    color("                                      ● OpenCorax Ready", palette.green),
+    "\n",
+  ].join("");
+}
+
 function printUsage(): void {
   process.stdout.write(
     [
@@ -215,9 +290,9 @@ export async function startCli(): Promise<void> {
   }
 
   const projectPath = process.cwd();
-  const width = Math.max(40, Math.min(72, process.stdout.columns ?? 68));
+  const width = Math.max(40, Math.min(140, process.stdout.columns ?? 100));
   process.stdout.write(`\n${renderWelcome(projectPath, width)}\n`);
-  process.stdout.write(color("  /help for shortcuts · /exit to quit\n", palette.soft));
+  process.stdout.write(renderFooter());
 
   const prompt = createInterface({
     input: process.stdin,
@@ -237,6 +312,7 @@ export async function startCli(): Promise<void> {
 
     switch (message.toLocaleLowerCase()) {
       case "/help":
+      case "?":
         process.stdout.write(renderHelp());
         break;
       case "/status":

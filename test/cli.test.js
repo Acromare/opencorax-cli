@@ -24,6 +24,16 @@ test("welcome panel includes honest integration states", () => {
   assert.equal(output.split("\n").length, 28);
 });
 
+test("wide welcome uses the reference dashboard layout", () => {
+  const output = renderWelcome("C:\\projects\\opencorax", 100);
+  assert.match(output, /Tips for getting started/);
+  assert.match(output, /What's new/);
+  assert.match(output, /Hello! I'm OpenCorax/);
+  assert.match(output, /Ready to help/);
+  const firstRow = output.split("\n")[0];
+  assert.equal(firstRow?.length, 100);
+});
+
 test("the message prompt keeps a visible border and input marker", () => {
   const output = renderPrompt(60);
   assert.match(output, /╭─ MESSAGE/);
