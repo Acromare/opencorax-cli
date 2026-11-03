@@ -8,9 +8,11 @@ test("version uses a valid semantic version", () => {
 
 test("raven art is composed of multiple stable lines", () => {
   const art = getBirdArt();
-  assert.equal(art.length, 10);
-  assert.ok(art.some((line) => line.includes("◉")));
-  assert.ok(art.some((line) => line.includes("❯")));
+  assert.equal(art.length, 22);
+  assert.ok(art.every((line) => line.length === 60));
+  assert.ok(art.some((line) => line.includes("█")));
+  const narrow = getBirdArt(36);
+  assert.ok(narrow.every((line) => line.length === 36));
 });
 
 test("welcome panel includes honest integration states", () => {

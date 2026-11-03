@@ -4,6 +4,7 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import process from "node:process";
+import { RAVEN_HEIGHT, RAVEN_PALETTE, RAVEN_ROWS, RAVEN_WIDTH } from "./raven-pixels.js";
 
 export const VERSION = "0.1.0";
 
@@ -24,21 +25,46 @@ function color(value: string, tint: string): string {
   return enabled ? `${tint}${value}${palette.reset}` : value;
 }
 
-const birdArt = [
-  "               ▗▟██▙",
-  "           ▗██████████▖",
-  "        ▗████████████████▖",
-  "     ▗██████████████████████▖",
-  "    ██████▛   ◉  ▜████████████▙",
-  "     ▜█████▙  ▀  █████████████▛❯",
-  "        ▜███████████████████▛",
-  "          ▜█████████████▛",
-  "             ▜██████▛",
-  "          ▗▟▀▘    ▝▀▙",
-];
+function escapeColor(hex: string, background: boolean): string {
+  const red = parseInt(hex.slice(1, 3), 16);
+  const green = parseInt(hex.slice(3, 5), 16);
+  const blue = parseInt(hex.slice(5, 7), 16);
+  return `\u001b[${background ? 48 : 38};2;${red};${green};${blue}m`;
+}
 
-export function getBirdArt(): readonly string[] {
-  return birdArt;
+/** Renders two image pixels per character without painting over the terminal background. */
+export function getBirdArt(maxWidth = RAVEN_WIDTH): readonly string[] {
+  const width = Math.max(1, Math.min(RAVEN_WIDTH, Math.floor(maxWidth)));
+  let height = Math.max(2, Math.round(RAVEN_HEIGHT * width / RAVEN_WIDTH));
+  if (height % 2 !== 0) height++;
+  const colored = process.stdout.isTTY && process.env["NO_COLOR"] === undefined && process.env["FORCE_COLOR"] !== "0";
+  const pixel = (x: number, y: number): string => {
+    const sourceX = Math.min(RAVEN_WIDTH - 1, Math.floor(x * RAVEN_WIDTH / width));
+    const sourceY = Math.min(RAVEN_HEIGHT - 1, Math.floor(y * RAVEN_HEIGHT / height));
+    const index = RAVEN_ROWS[sourceY]?.[sourceX] ?? ".";
+    return index === "." ? "" : RAVEN_PALETTE[parseInt(index, 16)] ?? "";
+  };
+  const result: string[] = [];
+  for (let y = 0; y < height; y += 2) {
+    let row = "";
+    for (let x = 0; x < width; x++) {
+      const top = pixel(x, y);
+      const bottom = pixel(x, y + 1);
+      if (!colored) {
+        row += top && bottom ? "█" : top ? "▀" : bottom ? "▄" : " ";
+      } else if (top && bottom) {
+        row += `${escapeColor(top, false)}${escapeColor(bottom, true)}▀${palette.reset}`;
+      } else if (top) {
+        row += `${escapeColor(top, false)}▀${palette.reset}`;
+      } else if (bottom) {
+        row += `${escapeColor(bottom, false)}▄${palette.reset}`;
+      } else {
+        row += " ";
+      }
+    }
+    result.push(row);
+  }
+  return result;
 }
 
 function visualLength(value: string): number {
@@ -79,18 +105,10 @@ function centeredFrameRow(value: string, width: number): string {
   return frameRow(" ".repeat(padding) + value, width);
 }
 
-function renderBirdRow(value: string): string {
-  return Array.from(value, (character) => {
-    if (/\s/u.test(character)) return character;
-    const tint =
-      character === "◉" ? palette.gold : character === "❯" ? palette.ink : palette.accent;
-    return color(character, tint);
-  }).join("");
-}
-
 export function renderWelcome(projectPath: string, width = 68): string {
   const frameWidth = Math.max(40, Math.min(72, Math.floor(width)));
   const innerWidth = frameWidth - 4;
+  const birdArt = getBirdArt(innerWidth);
   const birdWidth = Math.max(...birdArt.map(visualLength));
   const separator = `├${"─".repeat(frameWidth - 2)}┤`;
   const lines = [
@@ -99,7 +117,7 @@ export function renderWelcome(projectPath: string, width = 68): string {
     centeredFrameRow(color("✦", palette.gold), frameWidth),
     ...birdArt.map((row) =>
       frameRow(
-        " ".repeat(Math.floor(Math.max(0, innerWidth - birdWidth) / 2)) + renderBirdRow(row),
+        " ".repeat(Math.floor(Math.max(0, innerWidth - birdWidth) / 2)) + row,
         frameWidth,
       ),
     ),
@@ -207,6 +225,7 @@ export async function startCli(): Promise<void> {
   });
   prompt.on("SIGINT", () => prompt.close());
   prompt.setPrompt(renderPrompt(width));
+  prompt.prompt();
 
   for await (const rawLine of prompt) {
     const message = rawLine.trim();
