@@ -1,0 +1,267 @@
+#!/usr/bin/env node
+
+import { createInterface } from "node:readline";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
+import process from "node:process";
+
+export const VERSION = "0.1.0";
+
+const palette = {
+  accent: "\u001b[38;2;194;165;255m",
+  soft: "\u001b[38;2;158;146;180m",
+  ink: "\u001b[38;2;241;237;249m",
+  green: "\u001b[38;2;130;220;177m",
+  gold: "\u001b[38;2;238;196;132m",
+  reset: "\u001b[0m",
+};
+
+function color(value: string, tint: string): string {
+  const enabled =
+    process.stdout.isTTY &&
+    process.env["NO_COLOR"] === undefined &&
+    process.env["FORCE_COLOR"] !== "0";
+  return enabled ? `${tint}${value}${palette.reset}` : value;
+}
+
+const birdArt = [
+  "               ▗▟██▙",
+  "           ▗██████████▖",
+  "        ▗████████████████▖",
+  "     ▗██████████████████████▖",
+  "    ██████▛   ◉  ▜████████████▙",
+  "     ▜█████▙  ▀  █████████████▛❯",
+  "        ▜███████████████████▛",
+  "          ▜█████████████▛",
+  "             ▜██████▛",
+  "          ▗▟▀▘    ▝▀▙",
+];
+
+export function getBirdArt(): readonly string[] {
+  return birdArt;
+}
+
+function visualLength(value: string): number {
+  let length = 0;
+  const visible = value.replace(/\x1B\[[0-?]*[ -/]*[@-~]/gu, "");
+  for (const character of visible) {
+    if (/\p{Mark}/u.test(character)) continue;
+    length += /[\u1100-\u115f\u2329\u232a\u2e80-\ua4cf\uac00-\ud7af\uf900-\ufaff\ufe10-\ufe6f\uff00-\uff60\uffe0-\uffe6]/u.test(
+      character,
+    )
+      ? 2
+      : 1;
+  }
+  return length;
+}
+
+function fit(value: string, width: number): string {
+  if (visualLength(value) <= width) {
+    return value + " ".repeat(width - visualLength(value));
+  }
+  let clipped = "";
+  let used = 0;
+  for (const character of value) {
+    const nextWidth = visualLength(character);
+    if (used + nextWidth > width - 1) break;
+    clipped += character;
+    used += nextWidth;
+  }
+  return clipped + "…".repeat(width - used);
+}
+
+function frameRow(value: string, width: number): string {
+  return `│ ${fit(value, width - 4)} │`;
+}
+
+function centeredFrameRow(value: string, width: number): string {
+  const padding = Math.max(0, Math.floor((width - 4 - visualLength(value)) / 2));
+  return frameRow(" ".repeat(padding) + value, width);
+}
+
+function renderBirdRow(value: string): string {
+  return Array.from(value, (character) => {
+    if (/\s/u.test(character)) return character;
+    const tint =
+      character === "◉" ? palette.gold : character === "❯" ? palette.ink : palette.accent;
+    return color(character, tint);
+  }).join("");
+}
+
+export function renderWelcome(projectPath: string, width = 68): string {
+  const frameWidth = Math.max(40, Math.min(72, Math.floor(width)));
+  const innerWidth = frameWidth - 4;
+  const birdWidth = Math.max(...birdArt.map(visualLength));
+  const separator = `├${"─".repeat(frameWidth - 2)}┤`;
+  const lines = [
+    `╭${"─".repeat(frameWidth - 2)}╮`,
+    frameRow("", frameWidth),
+    centeredFrameRow(color("✦", palette.gold), frameWidth),
+    ...birdArt.map((row) =>
+      frameRow(
+        " ".repeat(Math.floor(Math.max(0, innerWidth - birdWidth) / 2)) + renderBirdRow(row),
+        frameWidth,
+      ),
+    ),
+    frameRow("", frameWidth),
+    centeredFrameRow(color("O P E N C O R A X", palette.ink), frameWidth),
+    centeredFrameRow(color("A coding assistant for your terminal", palette.soft), frameWidth),
+    separator,
+    frameRow(
+      `PROJECT  ${path.basename(projectPath) || projectPath}`,
+      frameWidth,
+    ),
+    frameRow(
+      `MODEL    ${color("Not connected", palette.gold)}`,
+      frameWidth,
+    ),
+    frameRow(
+      `ACCOUNT  ${color("Not connected", palette.soft)}`,
+      frameWidth,
+    ),
+    frameRow(
+      `MODE     ${color("Prototype · local only", palette.green)}`,
+      frameWidth,
+    ),
+    frameRow("", frameWidth),
+    `╰${"─".repeat(frameWidth - 2)}╯`,
+  ];
+  return lines.join("\n");
+}
+
+export function renderPrompt(width = 68): string {
+  const frameWidth = Math.max(40, Math.min(72, Math.floor(width)));
+  const caption = color("MESSAGE", palette.soft);
+  const remaining = Math.max(1, frameWidth - 12);
+  return [
+    "",
+    `╭─ ${caption} ${"─".repeat(remaining)}╮`,
+    color("╰─❯ ", palette.accent),
+  ].join("\n");
+}
+
+export function renderHelp(): string {
+  return [
+    "",
+    color("  COMMANDS", palette.accent),
+    "  /help     Show available commands",
+    "  /status   Show local integration status",
+    "  /pwd      Show the current project directory",
+    "  /login    Show account connection status",
+    "  /clear    Clear the terminal and redraw the welcome panel",
+    "  /exit     Close OpenCorax",
+    "",
+    color("  This prototype does not connect to a model or access project files.", palette.soft),
+    "",
+  ].join("\n");
+}
+
+export function renderStatus(projectPath: string): string {
+  return [
+    "",
+    `  PROJECT  ${projectPath}`,
+    `  MODEL    ${color("Not connected", palette.gold)}`,
+    `  ACCOUNT  ${color("Not connected", palette.soft)}`,
+    `  CC SWITCH ${color("Not connected", palette.soft)}`,
+    "",
+  ].join("\n");
+}
+
+function printUsage(): void {
+  process.stdout.write(
+    [
+      "OpenCorax CLI — local terminal interface prototype",
+      "",
+      "Usage: corax [--help] [--version]",
+      "",
+      "Run corax in an interactive terminal to open the bordered conversation prompt.",
+      "",
+    ].join("\n"),
+  );
+}
+
+export async function startCli(): Promise<void> {
+  const arguments_ = process.argv.slice(2);
+  if (arguments_.some((argument) => argument === "--version" || argument === "-v")) {
+    process.stdout.write(`corax ${VERSION}\n`);
+    return;
+  }
+  if (arguments_.some((argument) => argument === "--help" || argument === "-h")) {
+    printUsage();
+    return;
+  }
+  if (!process.stdin.isTTY) {
+    printUsage();
+    return;
+  }
+
+  const projectPath = process.cwd();
+  const width = Math.max(40, Math.min(72, process.stdout.columns ?? 68));
+  process.stdout.write(`\n${renderWelcome(projectPath, width)}\n`);
+  process.stdout.write(color("  /help for shortcuts · /exit to quit\n", palette.soft));
+
+  const prompt = createInterface({
+    input: process.stdin,
+    output: process.stdout,
+    terminal: true,
+  });
+  prompt.on("SIGINT", () => prompt.close());
+  prompt.setPrompt(renderPrompt(width));
+
+  for await (const rawLine of prompt) {
+    const message = rawLine.trim();
+    if (message === "") {
+      prompt.prompt();
+      continue;
+    }
+
+    switch (message.toLocaleLowerCase()) {
+      case "/help":
+        process.stdout.write(renderHelp());
+        break;
+      case "/status":
+        process.stdout.write(renderStatus(projectPath));
+        break;
+      case "/pwd":
+        process.stdout.write(`\n  ${projectPath}\n\n`);
+        break;
+      case "/login":
+        process.stdout.write(
+          `\n  ${color("Website login is not connected yet.", palette.soft)}\n\n`,
+        );
+        break;
+      case "/clear":
+        process.stdout.write("\u001b[2J\u001b[H");
+        process.stdout.write(`${renderWelcome(projectPath, width)}\n`);
+        break;
+      case "/exit":
+      case "/quit":
+        process.stdout.write("\n  Goodbye.\n");
+        prompt.close();
+        return;
+      default:
+        process.stdout.write(
+          `\n  ${color("Model connection is not implemented yet.", palette.gold)}\n`,
+        );
+        process.stdout.write(
+          `  ${color("No files were read or changed; no commands were run.", palette.soft)}\n\n`,
+        );
+        break;
+    }
+    prompt.prompt();
+  }
+
+  process.stdout.write("\n  Goodbye.\n");
+}
+
+const executedPath = process.argv[1];
+if (
+  executedPath !== undefined &&
+  fileURLToPath(import.meta.url) === path.resolve(executedPath)
+) {
+  void startCli().catch((error: unknown) => {
+    const detail = error instanceof Error ? error.message : "Unknown error";
+    process.stderr.write(`corax: ${detail}\n`);
+    process.exitCode = 1;
+  });
+}
