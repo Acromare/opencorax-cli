@@ -149,7 +149,7 @@ function renderCompactWelcome(projectPath: string, frameWidth: number): string {
   return [
     chrome(`╭${"─".repeat(frameWidth - 2)}╮`),
     frameRow("", frameWidth),
-    centeredFrameRow(color("✦", palette.gold), frameWidth),
+    centeredFrameRow(color("*", palette.gold), frameWidth),
     ...birdArt.map((row) =>
       frameRow(
         " ".repeat(Math.floor(Math.max(0, innerWidth - birdWidth) / 2)) + row,
@@ -187,9 +187,9 @@ export function renderWelcome(projectPath: string, width = 68): string {
     centeredValue(color("OpenCorax", palette.ink), leftWidth),
     centeredValue(color("Your AI Coding Terminal", palette.soft), leftWidth),
     "",
-    color("⚡  Prototype · local only", palette.gold),
-    `▣  ${path.basename(projectPath) || projectPath}`,
-    color("●  Ready to help", palette.green),
+    color("!  Prototype · local only", palette.gold),
+    `+  ${path.basename(projectPath) || projectPath}`,
+    color("o  Ready to help", palette.green),
   ];
   const rightContent = [
     color(">  Tips for getting started", palette.accent),
@@ -200,9 +200,9 @@ export function renderWelcome(projectPath: string, width = 68): string {
     "─".repeat(Math.max(1, rightWidth - 4)),
     "",
     color(">  What's new", palette.accent),
-    `${color("●", palette.accent)}  Reference-inspired terminal dashboard`,
-    `${color("●", palette.accent)}  Compact pixel raven with purple shading`,
-    `${color("●", palette.accent)}  Slash commands remain available locally`,
+    `${color("-", palette.accent)}  Reference-inspired terminal dashboard`,
+    `${color("-", palette.accent)}  Compact pixel raven with purple shading`,
+    `${color("-", palette.accent)}  Slash commands remain available locally`,
   ];
   const contentHeight = Math.max(leftContent.length, rightContent.length);
   const paddedLeft = [...leftContent, ...Array(Math.max(0, contentHeight - leftContent.length)).fill("")];
