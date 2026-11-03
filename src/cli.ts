@@ -208,29 +208,22 @@ export function renderWelcome(projectPath: string, width = 68): string {
   const paddedLeft = [...leftContent, ...Array(Math.max(0, contentHeight - leftContent.length)).fill("")];
   const paddedRight = [...rightContent, ...Array(Math.max(0, contentHeight - rightContent.length)).fill("")];
   const top = sideBySide(panel(paddedLeft, leftWidth), panel(paddedRight, rightWidth));
-  const conversationWidth = frameWidth;
-  const conversation = [
-    chrome(`╭${"─".repeat(conversationWidth - 2)}╮`),
-    frameRow(color(">  你好", palette.ink), conversationWidth),
-    chrome(`├${"─".repeat(conversationWidth - 2)}┤`),
-    frameRow("", conversationWidth),
-    frameRow(`${" ".repeat(2)}${color("▰", palette.accent)}  Hello! I'm OpenCorax, your AI coding assistant.`, conversationWidth),
-    frameRow(`${" ".repeat(8)}How can I help you today?`, conversationWidth),
-    frameRow("", conversationWidth),
-    chrome(`╰${"─".repeat(conversationWidth - 2)}╯`),
-  ];
-  return [...top, "", ...conversation].join("\n");
+  return top.join("\n");
 }
 
 export function renderPrompt(width = 68): string {
   const frameWidth = Math.max(40, Math.min(140, Math.floor(width)));
-  const caption = color("MESSAGE", palette.soft);
-  const remaining = Math.max(1, frameWidth - 12);
   return [
     "",
-    `${chrome("╭─")} ${caption} ${chrome(`${"─".repeat(remaining)}╮`)}`,
-    `${chrome("╰─")}${color("❯ ", palette.accent)}`,
+    chrome("─".repeat(frameWidth)),
+    chrome("> "),
+    chrome("─".repeat(frameWidth)),
+    `${color("▸ auto mode on", palette.gold)} ${color("(shift+tab to cycle)", palette.soft)}`,
   ].join("\n");
+}
+
+function promptPrefix(): string {
+  return chrome("> ");
 }
 
 export function renderHelp(): string {
@@ -261,13 +254,7 @@ export function renderStatus(projectPath: string): string {
 }
 
 function renderFooter(): string {
-  return [
-    color("  ▣ manual mode", palette.accent),
-    color("   │   ? for shortcuts", palette.soft),
-    color("   │   /exit to quit", palette.soft),
-    color("                                      ● OpenCorax Ready", palette.green),
-    "\n",
-  ].join("");
+  return `${color("▸ auto mode on", palette.gold)} ${color("(shift+tab to cycle)", palette.soft)}\n`;
 }
 
 function printUsage(): void {
@@ -301,7 +288,7 @@ export async function startCli(): Promise<void> {
   const projectPath = process.cwd();
   const width = Math.max(40, Math.min(140, process.stdout.columns ?? 100));
   process.stdout.write(`\n${renderWelcome(projectPath, width)}\n`);
-  process.stdout.write(renderFooter());
+  process.stdout.write(`${chrome("─".repeat(width))}\n`);
 
   const prompt = createInterface({
     input: process.stdin,
@@ -309,7 +296,7 @@ export async function startCli(): Promise<void> {
     terminal: true,
   });
   prompt.on("SIGINT", () => prompt.close());
-  prompt.setPrompt(renderPrompt(width));
+  prompt.setPrompt(promptPrefix());
   prompt.prompt();
 
   for await (const rawLine of prompt) {
@@ -337,7 +324,7 @@ export async function startCli(): Promise<void> {
         break;
       case "/clear":
         process.stdout.write("\u001b[2J\u001b[H");
-        process.stdout.write(`${renderWelcome(projectPath, width)}\n`);
+        process.stdout.write(`${renderWelcome(projectPath, width)}\n${chrome("─".repeat(width))}\n`);
         break;
       case "/exit":
       case "/quit":
@@ -353,6 +340,7 @@ export async function startCli(): Promise<void> {
         );
         break;
     }
+    process.stdout.write(`${chrome("─".repeat(width))}\n${renderFooter()}`);
     prompt.prompt();
   }
 

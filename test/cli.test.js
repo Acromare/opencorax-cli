@@ -28,7 +28,8 @@ test("wide welcome uses the reference dashboard layout", () => {
   const output = renderWelcome("C:\\projects\\opencorax", 100);
   assert.match(output, /Tips for getting started/);
   assert.match(output, /What's new/);
-  assert.match(output, /Hello! I'm OpenCorax/);
+  assert.doesNotMatch(output, /Hello! I'm OpenCorax/);
+  assert.doesNotMatch(output, />  你好/);
   assert.match(output, /Ready to help/);
   const firstRow = output.split("\n")[0];
   assert.equal(firstRow?.length, 100);
@@ -36,7 +37,8 @@ test("wide welcome uses the reference dashboard layout", () => {
 
 test("the message prompt keeps a visible border and input marker", () => {
   const output = renderPrompt(60);
-  assert.match(output, /╭─ MESSAGE/);
-  assert.match(output, /╰─❯/);
+  assert.match(output, /\n> \n/);
+  assert.match(output, /auto mode on/);
+  assert.match(output, /shift\+tab to cycle/);
   assert.match(output, /\n/);
 });
