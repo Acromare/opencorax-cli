@@ -18,6 +18,7 @@ const palette = {
   reset: "\u001b[0m",
 };
 const chromeTint = "\u001b[1;38;2;194;165;255m";
+const messageBackground = "\u001b[48;2;54;48;72m\u001b[38;2;241;237;249m";
 
 function color(value: string, tint: string): string {
   const enabled =
@@ -31,6 +32,21 @@ function color(value: string, tint: string): string {
 function chrome(value: string): string {
   const enabled = process.stdout.isTTY && process.env["FORCE_COLOR"] !== "0";
   return enabled ? `${chromeTint}${value}${palette.reset}` : value;
+}
+
+function highlightedMessage(value: string, width: number): string {
+  const content = fit(`> ${value}`, width);
+  const enabled = process.stdout.isTTY && process.env["FORCE_COLOR"] !== "0";
+  return enabled ? `${messageBackground}${content}${palette.reset}` : content;
+}
+
+export function renderUserMessage(message: string, width = 68): string {
+  const frameWidth = Math.max(40, Math.min(140, Math.floor(width)));
+  return [
+    chrome("─".repeat(frameWidth)),
+    highlightedMessage(message, frameWidth),
+    chrome("─".repeat(frameWidth)),
+  ].join("\n");
 }
 
 function escapeColor(hex: string, background: boolean): string {
@@ -332,9 +348,8 @@ export async function startCli(): Promise<void> {
         prompt.close();
         return;
       default:
-        process.stdout.write(
-          `\n  ${color("Model connection is not implemented yet.", palette.gold)}\n`,
-        );
+        process.stdout.write(`\n${renderUserMessage(message, width)}\n`);
+        process.stdout.write(`  ${color("Model connection is not implemented yet.", palette.gold)}\n`);
         process.stdout.write(
           `  ${color("No files were read or changed; no commands were run.", palette.soft)}\n\n`,
         );

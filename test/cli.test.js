@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getBirdArt, renderPrompt, renderWelcome, VERSION } from "../src/cli.ts";
+import { getBirdArt, renderPrompt, renderUserMessage, renderWelcome, VERSION } from "../src/cli.ts";
 
 test("version uses a valid semantic version", () => {
   assert.match(VERSION, /^\d+\.\d+\.\d+$/);
@@ -41,4 +41,13 @@ test("the message prompt keeps a visible border and input marker", () => {
   assert.match(output, /auto mode on/);
   assert.match(output, /shift\+tab to cycle/);
   assert.match(output, /\n/);
+});
+
+test("sent messages get a full-width distinction row", () => {
+  const output = renderUserMessage("你好", 60);
+  const rows = output.split("\n");
+  assert.equal(rows.length, 3);
+  assert.equal(rows[0]?.length, 60);
+  assert.match(rows[1] ?? "", /^> 你好/);
+  assert.equal(rows[2]?.length, 60);
 });
