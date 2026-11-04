@@ -4,7 +4,7 @@ A TypeScript-first terminal interface prototype for an npm-installed coding assi
 
 ## Run locally
 
-Requires Node.js 20 or later.
+Requires Node.js 22.5 or later.
 
 ```sh
 npm install
@@ -29,6 +29,10 @@ node dist/cli.js
 - Enter `/models` to list configured model IDs and the CC Switch catalog.
 
 When CC Switch is installed, OpenCorax reads its local SQLite database in read-only mode. It reports active providers by app type and lists model IDs configured by those providers. API keys and other secret values are never printed. If CC Switch is not installed or its database cannot be read, the CLI reports that state and remains usable.
+
+## Model requests
+
+When a current Claude or Codex provider in CC Switch has a usable endpoint and credential, normal messages are sent to that provider. Anthropic Messages, OpenAI Responses, and OpenAI-compatible Chat Completions are supported. Requests currently return the complete response rather than streaming tokens. If no usable provider is configured, the CLI reports the problem and suggests checking `/ccs` and `/providers`.
 
 ## npm package
 

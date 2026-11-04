@@ -31,6 +31,15 @@ export interface CcsSnapshot {
   currentByApp: Record<string, string>;
 }
 
+export interface CcsConnection {
+  providerName: string;
+  appType: CcsApp;
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+  protocol: "anthropic" | "openai-responses" | "openai-chat";
+}
+
 interface ProviderRow {
   id: string;
   app_type: string;
@@ -78,6 +87,42 @@ function configuredModels(settingsConfig: string): string[] {
     if (match[1]) models.add(match[1]);
   }
   return [...models];
+}
+
+function tomlValue(config: string, key: string): string | null {
+  const match = config.match(new RegExp(`(?:^|\\n)\\s*${key}\\s*=\\s*["']([^"']+)["']`, "i"));
+  return match?.[1]?.trim() || null;
+}
+
+export function resolveCcsConnection(databasePath = findDatabase()): CcsConnection | null {
+  if (!databasePath) return null;
+  try {
+    const { DatabaseSync } = require("node:sqlite") as typeof import("node:sqlite");
+    const db = new DatabaseSync(databasePath, { readOnly: true });
+    const rows = db.prepare("SELECT app_type, name, is_current, settings_config FROM providers WHERE is_current = 1 ORDER BY CASE app_type WHEN 'claude' THEN 0 WHEN 'codex' THEN 1 ELSE 2 END").all() as unknown as Array<{ app_type: string; name: string; settings_config: string }>;
+    db.close();
+    for (const row of rows) {
+      const config = parseJson(row.settings_config);
+      const env = config["env"] && typeof config["env"] === "object" ? config["env"] as Record<string, unknown> : {};
+      const auth = config["auth"] && typeof config["auth"] === "object" ? config["auth"] as Record<string, unknown> : {};
+      const toml = typeof config["config"] === "string" ? config["config"] : "";
+      if (row.app_type === "claude" && typeof env["ANTHROPIC_AUTH_TOKEN"] === "string" && typeof env["ANTHROPIC_BASE_URL"] === "string") {
+        const model = typeof env["ANTHROPIC_MODEL"] === "string" ? env["ANTHROPIC_MODEL"] : typeof env["ANTHROPIC_DEFAULT_SONNET_MODEL"] === "string" ? env["ANTHROPIC_DEFAULT_SONNET_MODEL"] : "claude-sonnet-4-5";
+        return { providerName: row.name, appType: row.app_type, baseUrl: env["ANTHROPIC_BASE_URL"], apiKey: env["ANTHROPIC_AUTH_TOKEN"], model, protocol: "anthropic" };
+      }
+      if (row.app_type === "codex" && typeof auth["OPENAI_API_KEY"] === "string") {
+        const baseUrl = tomlValue(toml, "base_url");
+        const model = tomlValue(toml, "model");
+        if (baseUrl && model) {
+          const wireApi = tomlValue(toml, "wire_api");
+          return { providerName: row.name, appType: row.app_type, baseUrl, apiKey: auth["OPENAI_API_KEY"], model, protocol: wireApi === "responses" ? "openai-responses" : "openai-chat" };
+        }
+      }
+    }
+  } catch {
+    return null;
+  }
+  return null;
 }
 
 export function readCcsSnapshot(databasePath = findDatabase()): CcsSnapshot {

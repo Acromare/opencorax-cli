@@ -4,7 +4,7 @@
   "description": "A TypeScript-first terminal interface prototype for the OpenCorax coding assistant.",
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": ">=22.5"
   },
   "bin": {
     "corax": "./dist/cli.js"
@@ -14,6 +14,8 @@
     "dist/cli.js.map",
     "dist/ccs.js",
     "dist/ccs.js.map",
+    "dist/model.js",
+    "dist/model.js.map",
     "dist/raven-pixels.js",
     "dist/raven-pixels.js.map",
     "README.md",

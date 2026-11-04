@@ -6,6 +6,7 @@ import path from "node:path";
 import process from "node:process";
 import { RAVEN_HEIGHT, RAVEN_PALETTE, RAVEN_ROWS, RAVEN_WIDTH } from "./raven-pixels.js";
 import { formatCcsModels, formatCcsProviders, formatCcsStatus, readCcsSnapshot } from "./ccs.js";
+import { callCurrentModel, ModelCallError } from "./model.js";
 
 export const VERSION = "0.1.0";
 const WELCOME_BIRD_WIDTH = 42;
@@ -374,10 +375,15 @@ export async function startCli(): Promise<void> {
         // Readline already echoed the submitted line; replace that line in place
         // so the user message gets a background without appearing twice.
         process.stdout.write(`\u001b[1A\r${renderUserMessageLine(message, width)}\u001b[K\r\n`);
-        process.stdout.write(`  ${color("Model connection is not implemented yet.", palette.gold)}\n`);
-        process.stdout.write(
-          `  ${color("No files were read or changed; no commands were run.", palette.soft)}\n\n`,
-        );
+        try {
+          const result = await callCurrentModel(message);
+          process.stdout.write(`\n  ${color(`${result.providerName} · ${result.model}`, palette.accent)}\n`);
+          process.stdout.write(`\n${result.text}\n\n`);
+        } catch (error) {
+          const detail = error instanceof ModelCallError ? error.message : "Model request failed";
+          process.stdout.write(`  ${color(detail, palette.gold)}\n`);
+          process.stdout.write(`  ${color("Check /ccs and /providers, then try again.", palette.soft)}\n\n`);
+        }
         break;
     }
     process.stdout.write(`${chrome("─".repeat(width))}\n${renderFooter()}`);
