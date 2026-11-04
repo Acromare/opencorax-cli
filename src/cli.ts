@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 import process from "node:process";
 import { RAVEN_HEIGHT, RAVEN_PALETTE, RAVEN_ROWS, RAVEN_WIDTH } from "./raven-pixels.js";
-import { formatCcsModels, formatCcsProviders, formatCcsStatus, readCcsSnapshot } from "./ccs.js";
+import { formatCcsModels, formatCcsProviders, formatCcsStatus, readCcsSnapshot, setCcsModel, summarizeCcsConfig, switchCcsProvider } from "./ccs.js";
 import { callCurrentModel, ModelCallError } from "./model.js";
 
 export const VERSION = "0.1.0";
@@ -256,7 +256,11 @@ export function renderHelp(): string {
     "  /help     Show available commands",
     "  /status   Show local integration status",
     "  /providers List providers read from CC Switch",
-    "  /models    List models from the CC Switch catalog",
+    "  /models    List models; use /models <provider> to filter",
+    "  /use       Set the current provider model",
+    "  /provider  Switch the current provider",
+    "  /config    Show or update safe CCS configuration",
+    "  /login     Show CCS login/configuration guidance",
     "  /ccs       Refresh and show CC Switch status",
     "  /pwd      Show the current project directory",
     "  /login    Show account connection status",
@@ -281,6 +285,27 @@ export function renderStatus(projectPath: string, ccs = readCcsSnapshot()): stri
 
 function renderFooter(): string {
   return `${color("▸ auto mode on", palette.gold)} ${color("(shift+tab to cycle)", palette.soft)}\n`;
+}
+
+function renderLoginGuidance(snapshot: ReturnType<typeof readCcsSnapshot>): string {
+  const providers = snapshot.providers.map((provider) => `  - ${provider.appType}: ${provider.name}${provider.current ? " (current)" : ""}`).join("\n");
+  return `\n  CCS manages provider credentials locally.\n  Choose a provider in CCS, complete its login/API setup there, then run /ccs.\n\n${providers || "  No providers found."}\n\n`;
+}
+
+function renderConfig(): string {
+  const config = summarizeCcsConfig();
+  if (!config.available) return `\n  CCS config unavailable: ${config.error ?? "unknown error"}\n\n`;
+  return [
+    "",
+    "  OpenCorax configuration (safe summary)",
+    `  Provider  ${config.providerName}`,
+    `  App       ${config.appType}`,
+    `  Model     ${config.model}`,
+    `  Protocol  ${config.protocol}`,
+    `  Endpoint  ${config.baseUrl}`,
+    "  Credentials are managed by CC Switch and are not displayed.",
+    "",
+  ].join("\n");
 }
 
 function printUsage(): void {
@@ -333,7 +358,9 @@ export async function startCli(): Promise<void> {
       continue;
     }
 
-    switch (message.toLocaleLowerCase()) {
+    const [command, ...arguments_] = message.split(/\s+/u);
+    const commandName = command?.toLocaleLowerCase() ?? "";
+    switch (commandName) {
       case "/help":
       case "?":
         process.stdout.write(renderHelp());
@@ -348,7 +375,57 @@ export async function startCli(): Promise<void> {
         break;
       case "/models":
         ccs = readCcsSnapshot();
-        process.stdout.write(formatCcsModels(ccs));
+        process.stdout.write(formatCcsModels(ccs, arguments_.join(" ") || undefined));
+        break;
+      case "/use":
+        if (!arguments_.length) {
+          process.stdout.write("\n  Usage: /use <model-id>\n\n");
+          break;
+        }
+        try {
+          const connection = setCcsModel(arguments_.join(" "));
+          ccs = readCcsSnapshot();
+          process.stdout.write(`\n  Model set to ${connection.model} for ${connection.providerName}.\n`);
+        } catch (error) {
+          process.stdout.write(`\n  ${color(error instanceof Error ? error.message : "Could not set model", palette.gold)}\n\n`);
+        }
+        break;
+      case "/provider": {
+        const requested = arguments_.join(" ");
+        if (!requested) {
+          process.stdout.write(formatCcsProviders(readCcsSnapshot()));
+          break;
+        }
+        const separator = requested.indexOf(":");
+        const requestedApp = separator > 0 ? requested.slice(0, separator) : undefined;
+        const requestedName = separator > 0 ? requested.slice(separator + 1) : requested;
+        try {
+          const provider = switchCcsProvider(requestedName, requestedApp);
+          ccs = readCcsSnapshot();
+          process.stdout.write(`\n  Provider set to ${provider.name} (${provider.appType}).\n`);
+        } catch (error) {
+          process.stdout.write(`\n  ${color(error instanceof Error ? error.message : "Could not switch provider", palette.gold)}\n\n`);
+        }
+        break;
+      }
+      case "/config":
+        if (arguments_[0]?.toLocaleLowerCase() === "model" && arguments_.slice(1).length) {
+          try {
+            const connection = setCcsModel(arguments_.slice(1).join(" "));
+            process.stdout.write(`\n  Model set to ${connection.model} for ${connection.providerName}.\n\n`);
+          } catch (error) {
+            process.stdout.write(`\n  ${color(error instanceof Error ? error.message : "Could not update config", palette.gold)}\n\n`);
+          }
+        } else if (arguments_[0]?.toLocaleLowerCase() === "provider" && arguments_.slice(1).length) {
+          try {
+            const provider = switchCcsProvider(arguments_.slice(1).join(" "));
+            process.stdout.write(`\n  Provider set to ${provider.name} (${provider.appType}).\n\n`);
+          } catch (error) {
+            process.stdout.write(`\n  ${color(error instanceof Error ? error.message : "Could not update config", palette.gold)}\n\n`);
+          }
+        } else {
+          process.stdout.write(renderConfig());
+        }
         break;
       case "/ccs":
         ccs = readCcsSnapshot();
@@ -358,9 +435,8 @@ export async function startCli(): Promise<void> {
         process.stdout.write(`\n  ${projectPath}\n\n`);
         break;
       case "/login":
-        process.stdout.write(
-          `\n  ${color("Website login is not connected yet.", palette.soft)}\n\n`,
-        );
+        ccs = readCcsSnapshot();
+        process.stdout.write(renderLoginGuidance(ccs));
         break;
       case "/clear":
         process.stdout.write("\u001b[2J\u001b[H");

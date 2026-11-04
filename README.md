@@ -27,6 +27,11 @@ node dist/cli.js
 - Enter `/ccs` to refresh CC Switch status.
 - Enter `/providers` to list providers stored by CC Switch.
 - Enter `/models` to list configured model IDs and the CC Switch catalog.
+- Enter `/models <provider>` to filter models by provider name or app type.
+- Enter `/use <model-id>` to change the current provider's model.
+- Enter `/provider <name>` to switch the current provider.
+- Enter `/config` to show a safe configuration summary; `/config model ...` and `/config provider ...` update it.
+- Enter `/login` for CCS login/configuration guidance. Credentials remain managed by CCS.
 
 When CC Switch is installed, OpenCorax reads its local SQLite database in read-only mode. It reports active providers by app type and lists model IDs configured by those providers. API keys and other secret values are never printed. If CC Switch is not installed or its database cannot be read, the CLI reports that state and remains usable.
 
