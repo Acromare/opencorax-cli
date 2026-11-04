@@ -24,8 +24,11 @@ node dist/cli.js
 - Enter `/help` to list commands, or `/exit` to quit.
 - Enter `/pwd` to see the working directory.
 - Enter `/status` to see which integrations are connected.
+- Enter `/ccs` to refresh CC Switch status.
+- Enter `/providers` to list providers stored by CC Switch.
+- Enter `/models` to list configured model IDs and the CC Switch catalog.
 
-The bordered input prompt, startup panel, and pixel-art raven run locally in the terminal. The model API, website authentication, project editing, and CC Switch connection have not been implemented yet. The CLI states this clearly and never represents a mock reply as AI output.
+When CC Switch is installed, OpenCorax reads its local SQLite database in read-only mode. It reports active providers by app type and lists model IDs configured by those providers. API keys and other secret values are never printed. If CC Switch is not installed or its database cannot be read, the CLI reports that state and remains usable.
 
 ## npm package
 

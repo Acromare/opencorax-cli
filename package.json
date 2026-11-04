@@ -12,6 +12,8 @@
   "files": [
     "dist/cli.js",
     "dist/cli.js.map",
+    "dist/ccs.js",
+    "dist/ccs.js.map",
     "dist/raven-pixels.js",
     "dist/raven-pixels.js.map",
     "README.md",

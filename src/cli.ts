@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 import process from "node:process";
 import { RAVEN_HEIGHT, RAVEN_PALETTE, RAVEN_ROWS, RAVEN_WIDTH } from "./raven-pixels.js";
+import { formatCcsModels, formatCcsProviders, formatCcsStatus, readCcsSnapshot } from "./ccs.js";
 
 export const VERSION = "0.1.0";
 const WELCOME_BIRD_WIDTH = 42;
@@ -253,6 +254,9 @@ export function renderHelp(): string {
     color("  COMMANDS", palette.accent),
     "  /help     Show available commands",
     "  /status   Show local integration status",
+    "  /providers List providers read from CC Switch",
+    "  /models    List models from the CC Switch catalog",
+    "  /ccs       Refresh and show CC Switch status",
     "  /pwd      Show the current project directory",
     "  /login    Show account connection status",
     "  /clear    Clear the terminal and redraw the welcome panel",
@@ -263,13 +267,13 @@ export function renderHelp(): string {
   ].join("\n");
 }
 
-export function renderStatus(projectPath: string): string {
+export function renderStatus(projectPath: string, ccs = readCcsSnapshot()): string {
   return [
     "",
     `  PROJECT  ${projectPath}`,
     `  MODEL    ${color("Not connected", palette.gold)}`,
     `  ACCOUNT  ${color("Not connected", palette.soft)}`,
-    `  CC SWITCH ${color("Not connected", palette.soft)}`,
+    `  ${formatCcsStatus(ccs)}`,
     "",
   ].join("\n");
 }
@@ -308,6 +312,7 @@ export async function startCli(): Promise<void> {
 
   const projectPath = process.cwd();
   const width = Math.max(40, Math.min(140, process.stdout.columns ?? 100));
+  let ccs = readCcsSnapshot();
   process.stdout.write(`\n${renderWelcome(projectPath, width)}\n`);
   process.stdout.write(`${chrome("─".repeat(width))}\n`);
 
@@ -333,7 +338,20 @@ export async function startCli(): Promise<void> {
         process.stdout.write(renderHelp());
         break;
       case "/status":
-        process.stdout.write(renderStatus(projectPath));
+        ccs = readCcsSnapshot();
+        process.stdout.write(renderStatus(projectPath, ccs));
+        break;
+      case "/providers":
+        ccs = readCcsSnapshot();
+        process.stdout.write(formatCcsProviders(ccs));
+        break;
+      case "/models":
+        ccs = readCcsSnapshot();
+        process.stdout.write(formatCcsModels(ccs));
+        break;
+      case "/ccs":
+        ccs = readCcsSnapshot();
+        process.stdout.write(`${formatCcsStatus(ccs)}\n`);
         break;
       case "/pwd":
         process.stdout.write(`\n  ${projectPath}\n\n`);
